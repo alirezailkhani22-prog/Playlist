@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nostalgic Persian Classics</title>
+<style>
+  :root { --maroon:#800020; --text:#222; --muted:#777; --line:#eee; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:#fff; color:var(--text);
+    font-family:-apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .phone { width:100%; max-width:420px; min-height:100vh; margin:0 auto; padding:36px 28px 32px;
+    display:flex; flex-direction:column; background:#fff; }
+  .cover { width:240px; height:240px; margin:0 auto 24px; border-radius:20px; object-fit:cover;
+    display:block; box-shadow:0 8px 24px rgba(128,0,32,.18); border:1px solid var(--line); }
+  h1 { font-size:19px; font-weight:600; margin:0 0 4px; text-align:center; }
+  .sub { color:var(--muted); font-size:13px; text-align:center; margin-bottom:20px; }
+  input[type=range] { width:100%; accent-color:var(--maroon); }
+  .times { display:flex; justify-content:space-between; font-size:12px; color:var(--muted); margin-top:2px; }
+  .controls { display:flex; justify-content:center; align-items:center; gap:26px; margin:20px 0; }
+  button { border:0; background:none; color:var(--maroon); cursor:pointer; padding:8px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; font-family:inherit; }
+  button:active { opacity:.6; }
+  button svg { width:30px; height:30px; fill:currentColor; }
+  #play { background:var(--maroon); color:#fff; width:68px; height:68px; }
+  .vol { display:flex; align-items:center; gap:10px; color:var(--maroon); }
+  .vol svg { width:20px; height:20px; fill:currentColor; flex:none; }
+  ul { list-style:none; margin:22px 0 0; padding:0; border-top:1px solid var(--line); }
+  li { padding:13px 6px; cursor:pointer; border-bottom:1px solid var(--line); font-size:15px; }
+  li.active { color:var(--maroon); font-weight:600; }
+  .back { display:block; text-align:center; margin-top:18px; color:var(--maroon); font-size:14px; text-decoration:none; }
+  .footer { margin-top:auto; padding-top:36px; text-align:center; }
+  .footer b { display:block; font-size:16px; color:var(--maroon); margin-bottom:6px; }
+  .footer p { margin:0; font-size:13px; font-weight:300; color:var(--muted); line-height:1.6; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <img class="cover" src="cover.jpeg" alt="Cover">
+  <h1 id="title">—</h1>
+  <div class="sub" id="count"></div>
+
+  <input type="range" id="seek" min="0" max="100" value="0" step="0.1">
+  <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+
+  <div class="controls">
+    <button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+    <button id="play" aria-label="Play"></button>
+    <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6zM16 6h2v12h-2z"/></svg></button>
+  </div>
+
+  <div class="vol">
+    <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/></svg>
+    <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8">
+    <svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+  </div>
+
+  <ul id="list"></ul>
+  <a class="back" href="index.html">← Back to menu</a>
+
+  <div class="footer">
+    <b>A Gift from Alireza</b>
+    <p>With affection, for the beautiful moments we share.<br>Cheers!</p>
+  </div>
+</div>
+<audio id="audio" preload="metadata"></audio>
+
+<script>
+  const songs = [
+  {
+    "title": "Mohamad Reza Shajarian - Saghiya",
+    "file": "PersianSongs/Song1.mp3"
+  },
+  {
+    "title": "Gholam Hossein Banan - Khooshe Chin",
+    "file": "PersianSongs/Song2.mp3"
+  },
+  {
+    "title": "Javad Badi Zade - Shab Be Golestan",
+    "file": "PersianSongs/Song3.mp3"
+  },
+  {
+    "title": "Hasan Golnaraghi - Setare Mord",
+    "file": "PersianSongs/Song4.mp3"
+  },
+  {
+    "title": "Shod Khazan - Javad Badi Zade",
+    "file": "PersianSongs/Song5.mp3"
+  }
+];
+
+  const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+  const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
+
+  const $ = id => document.getElementById(id);
+  const audio = $("audio");
+  let i = 0;
+
+  const fmt = s => isNaN(s) ? "0:00" : Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0");
+
+  function load(n, autoplay) {
+    i = (n + songs.length) % songs.length;
+    audio.src = songs[i].file;
+    $("title").textContent = songs[i].title;
+    $("count").textContent = "Track " + (i+1) + " of " + songs.length;
+    document.querySelectorAll("li").forEach((li, k) => li.classList.toggle("active", k === i));
+    if (autoplay) audio.play();
+  }
+
+  songs.forEach((s, k) => {
+    const li = document.createElement("li");
+    li.textContent = s.title;
+    li.onclick = () => load(k, true);
+    $("list").appendChild(li);
+  });
+
+  $("play").innerHTML = PLAY;
+  $("play").onclick = () => audio.paused ? audio.play() : audio.pause();
+  $("prev").onclick = () => load(i - 1, true);
+  $("next").onclick = () => load(i + 1, true);
+  $("vol").oninput = e => audio.volume = e.target.value;
+  $("seek").oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 100 * audio.duration; };
+
+  audio.onplay = () => { $("play").innerHTML = PAUSE; $("play").setAttribute("aria-label","Pause"); };
+  audio.onpause = () => { $("play").innerHTML = PLAY; $("play").setAttribute("aria-label","Play"); };
+  audio.onended = () => load(i + 1, true);
+  audio.onloadedmetadata = () => $("dur").textContent = fmt(audio.duration);
+  audio.ontimeupdate = () => {
+    $("cur").textContent = fmt(audio.currentTime);
+    if (audio.duration) $("seek").value = audio.currentTime / audio.duration * 100;
+  };
+
+  audio.volume = 0.8;
+  load(0, false);
+</script>
+</body>
+</html>
